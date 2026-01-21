@@ -66,6 +66,39 @@ export const analyzeJournalEntry = async (text: string) => {
   }
 };
 
+export const transcribeAudio = async (base64Audio: string, mimeType: string = 'audio/webm'): Promise<string | null> => {
+  try {
+    const apiKey = localStorage.getItem('GEMINI_API_KEY');
+    if (!apiKey) throw new Error('API Key not found');
+
+    const genAI = new GoogleGenAI({ apiKey });
+
+    // Use gemini-2.0-flash for audio since it has better audio capabilities
+    const response = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: "Transcribe this audio exactly as spoken. Return ONLY the transcription text, no introductions." },
+            {
+              inlineData: {
+                mimeType: mimeType,
+                data: base64Audio
+              }
+            }
+          ]
+        }
+      ]
+    });
+
+    return response.text;
+  } catch (error) {
+    console.error("Gemini Transcription Error:", error);
+    throw error;
+  }
+};
+
 export const generateStudyPlan = async (goal: string, timeAvailable: string, file?: File): Promise<Task[]> => {
   let prompt = `Create a concrete list of study tasks for the following goal: "${goal}". Time available: ${timeAvailable}.`;
 

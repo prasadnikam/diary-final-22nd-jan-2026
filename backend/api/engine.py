@@ -52,7 +52,7 @@ class TaskEngine:
         else:
             raise ValueError("No API key provided. Set GEMINI_API_KEY or pass api_key parameter.")
         
-        self.model = genai.GenerativeModel('gemini-2.0-flash-exp')
+        self.model = genai.GenerativeModel('gemini-2.0-flash')
     
     def _clean_json_response(self, response_text: str) -> str:
         """Remove markdown code blocks from AI response"""

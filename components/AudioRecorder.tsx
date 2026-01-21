@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Mic, Square, Loader2, Play, Pause, X, Check, FileAudio } from 'lucide-react';
-import api from '@/services/api';
+import { transcribeAudio } from '@/services/geminiService';
 
 interface AudioRecorderProps {
     onTranscriptionComplete: (text: string) => void;
@@ -53,7 +53,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
 
             timerRef.current = setInterval(() => {
                 setDuration(prev => prev + 1);
-            }, 1000);
+            }, 1000) as unknown as NodeJS.Timeout;
 
         } catch (err) {
             console.error("Error accessing microphone:", err);
@@ -86,36 +86,21 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
             const reader = new FileReader();
             reader.readAsDataURL(audioBlob);
             reader.onloadend = async () => {
-                const base64data = reader.result as string;
-
-                // Save audio attachment
-                onAudioSaved({
-                    url: base64data,
-                    name: `Recording ${new Date().toLocaleTimeString()}`,
-                    duration: duration
-                });
-
-                // 2. Send to backend for transcription
-                const formData = new FormData();
-                formData.append('audio', audioBlob, 'recording.webm');
-
                 try {
-                    // Check if API Key exists
-                    const apiKey = localStorage.getItem('GEMINI_API_KEY');
-                    if (!apiKey) {
-                        alert("⚠️ API Key Missing\n\nPlease set your Gemini API key in Settings to use audio transcription.");
-                        setIsTranscribing(false);
-                        return;
-                    }
+                    const base64data = reader.result as string;
 
-                    const response = await api.post('/transcribe/', formData, {
-                        headers: {
-                            'X-Gemini-API-Key': apiKey
-                        }
+                    // Save audio attachment
+                    onAudioSaved({
+                        url: base64data,
+                        name: `Recording ${new Date().toLocaleTimeString()}`,
+                        duration: duration
                     });
 
-                    if (response.data.text) {
-                        onTranscriptionComplete(response.data.text);
+                    // 2. Direct Gemini Call
+                    const text = await transcribeAudio(base64data.split(',')[1], audioBlob.type);
+
+                    if (text) {
+                        onTranscriptionComplete(text);
                     }
                 } catch (error) {
                     console.error("Transcription failed", error);
@@ -130,6 +115,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
         }
     };
 
+
     return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in">
             <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl border border-slate-200">
@@ -141,6 +127,77 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
                     <button onClick={onCancel} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
                         <X className="w-5 h-5 text-slate-500" />
                     </button>
+                </div>
+
+                {/* DEBUG SECTION */}
+                <div className="mb-4">
+                    <details className="text-xs text-slate-400">
+                        <summary className="cursor-pointer hover:text-slate-600">Debug Options</summary>
+                        <div className="mt-2 p-2 bg-slate-100 rounded">
+                            <textarea
+                                placeholder="Paste Base64 Audio Data here (from Mobile Console)"
+                                className="w-full h-20 text-[10px] p-2 rounded border"
+                                id="debug-audio-paste"
+                            />
+                            <button
+                                onClick={async () => {
+                                    const input = document.getElementById('debug-audio-paste') as HTMLTextAreaElement;
+                                    const base64 = input.value.trim();
+                                    if (!base64) return alert("Paste data first");
+
+                                    setIsTranscribing(true);
+                                    try {
+                                        const text = await transcribeAudio(base64, 'audio/mp4');
+                                        if (text) onTranscriptionComplete(text);
+                                    } catch (e) {
+                                        alert("Debug transcription failed: " + e);
+                                    } finally {
+                                        setIsTranscribing(false);
+                                    }
+                                }}
+                                className="mt-2 bg-slate-800 text-white px-3 py-1 rounded text-xs"
+                            >
+                                Test Mobile Audio
+                            </button>
+
+                            <div className="mt-4 pt-4 border-t border-slate-200">
+                                <label className="block mb-1 font-bold">Upload Audio File (e.g. debug_audio.m4a)</label>
+                                <input
+                                    type="file"
+                                    accept="audio/*"
+                                    className="w-full text-[10px]"
+                                    onChange={async (e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+
+                                        setIsTranscribing(true);
+                                        try {
+                                            const reader = new FileReader();
+                                            reader.readAsDataURL(file);
+                                            reader.onloadend = async () => {
+                                                const base64data = reader.result as string;
+                                                // Strip prefix "data:audio/xyz;base64,"
+                                                const base64Content = base64data.split(',')[1];
+
+                                                try {
+                                                    // Force audio/mp4 as we suspect that's what works best for Gemini with m4a files
+                                                    const text = await transcribeAudio(base64Content, 'audio/mp4');
+                                                    if (text) onTranscriptionComplete(text);
+                                                } catch (err) {
+                                                    alert("File transcription failed: " + err);
+                                                } finally {
+                                                    setIsTranscribing(false);
+                                                }
+                                            };
+                                        } catch (error) {
+                                            console.error("File reading error", error);
+                                            setIsTranscribing(false);
+                                        }
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </details>
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-8">

@@ -341,7 +341,7 @@ class TranscribeAudioView(views.APIView):
                 myfile = genai.upload_file(temp_audio_path)
                 print(f"[Transcribe] Upload successful: {myfile.name}")
                 
-                model = genai.GenerativeModel("gemini-1.5-flash")
+                model = genai.GenerativeModel("gemini-2.0-flash")
                 
                 # Generate content using the uploaded file
                 print(f"[Transcribe] Generating content...")

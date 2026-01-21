@@ -66,7 +66,7 @@ class FeedAlgorithm:
             prompt = ENERGY_ASSESSMENT_PROMPT.format(journal_entries=entries_text)
             
             try:
-                model = genai.GenerativeModel('gemini-2.0-flash-exp')
+                model = genai.GenerativeModel('gemini-2.0-flash')
                 response = model.generate_content(prompt)
                 cleaned = self._clean_json_response(response.text)
                 result = json.loads(cleaned)
@@ -190,7 +190,7 @@ class FeedAlgorithm:
                     location=current_context.get('location', 'unknown')
                 )
                 
-                model = genai.GenerativeModel('gemini-2.0-flash-exp')
+                model = genai.GenerativeModel('gemini-2.0-flash')
                 response = model.generate_content(prompt)
                 cleaned = self._clean_json_response(response.text)
                 result = json.loads(cleaned)

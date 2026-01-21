@@ -483,7 +483,7 @@ export const Diary: React.FC<DiaryProps> = ({ entries, onAddEntry, onUpdateEntry
           </div>
 
           {/* Debug View for Generated Comic */}
-          {entryComics.get(selectedEntry.id) && (
+          {selectedEntry && entryComics.get(selectedEntry.id) && (
             <div className="mt-8 p-4 border-2 border-dashed border-purple-300 rounded-xl bg-purple-50">
               <h3 className="text-lg font-bold text-purple-800 mb-4">🐛 Debug: Generated Comic Panels</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
